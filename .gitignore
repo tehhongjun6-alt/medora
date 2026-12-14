@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+outputs/
+work/
+*.log
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+
+
+# Editor / Claude settings
+.claude/
+*.code-workspace
