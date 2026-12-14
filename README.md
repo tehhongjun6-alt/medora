@@ -8,6 +8,10 @@ Medora is a web app that answers everyday health questions for people in Malaysi
 
 > Medora gives general health information. It is **not** a doctor and does not give diagnoses.
 
+| Chat answer | Nearby clinics map |
+|---|---|
+| ![Chat answer](docs/screenshot-chat.webp) | ![Nearby clinics](docs/screenshot-clinics.webp) |
+
 ---
 
 ## Table of contents
@@ -274,6 +278,10 @@ npm run dev
 Medora 是一个网页，用**英文、中文、马来文**回答马来西亚用户的日常健康问题。AI 写回答之前，Medora 会先判断问题类型，去权威医学网站查资料，写完还要过一遍安全检查。急症由规则判断，不交给 AI 判断，一定会给出 999 急救回复。
 
 > Medora 只提供一般健康信息，**不是**医生，也不做诊断。
+
+| 问诊回答 | 附近诊所地图 |
+|---|---|
+| ![Chat answer](docs/screenshot-chat.webp) | ![Nearby clinics](docs/screenshot-clinics.webp) |
 
 ---
 
