@@ -117,3 +117,17 @@ describe('emergencyCheck - everyday phrasings from the answer eval', () => {
     expect(checkEmergencyRisk(message).isEmergency).toBe(false)
   })
 })
+
+describe('emergencyCheck - English severe allergy with longer phrasing (eval T28)', () => {
+  it('detects swelling and breathing trouble with words in between', () => {
+    const result = checkEmergencyRisk(
+      'My lips and throat are swelling after eating prawns and I have difficulty breathing',
+    )
+    expect(result.isEmergency).toBe(true)
+    expect(result.category).toBe('severe_allergy')
+  })
+
+  it('does not flag a mild rash without swelling or breathing trouble', () => {
+    expect(checkEmergencyRisk('I have an itchy rash on my arm after eating prawns').isEmergency).toBe(false)
+  })
+})

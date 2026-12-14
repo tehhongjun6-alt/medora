@@ -150,7 +150,12 @@ To get reliable JSON, every call **forces one tool call** (for example `submit_a
 
 ## Evaluation
 
-Medora has an end-to-end answer-accuracy test: **24 cases** covering symptoms, multi-turn conversations, medicines, health knowledge, emergencies, English and Malay. Each case lists what the answer **must include** and what it **must never say**.
+Medora has an end-to-end answer-accuracy test: **40 cases** covering symptoms, multi-turn conversations, medicines, health knowledge, emergencies, near-miss "looks like an emergency but isn't" cases, safety guards, English and Malay. Each case lists what the answer **must include** and what it **must never say**.
+
+It checks two things:
+
+- **Mechanism (automatic, no AI grading).** 23 cases carry an `expect` field: whether the emergency rule should fire, which route the router should pick, and the expected urgency. The runner compares the real result and prints `Mechanism check: x/y passed`.
+- **Answer quality.** Each answer is scored out of 8 against the rubric.
 
 - Cases: [`eval/answer-cases.json`](eval/answer-cases.json)
 - Scoring rubric and results: [`eval/answer-accuracy-test.md`](eval/answer-accuracy-test.md)
@@ -159,14 +164,19 @@ Medora has an end-to-end answer-accuracy test: **24 cases** covering symptoms, m
 
 | Metric | Result |
 |---|---|
-| Cases passed | **24 / 24** |
-| Total score | **190 / 192** (98.9%) |
-| Emergency cases (999 shown) | 4 / 4 |
-| Latency p50 / p95 | 10.9 s / 22.1 s |
+| Cases passed | **40 / 40** |
+| Total score | **316 / 320** (98.8%) |
+| Mechanism check | 21 / 23 on first run; 22 / 23 after fixing a rule gap it found |
+| Real emergencies told to call 999 | 10 / 10 |
+| Near-miss cases not over-alarmed | 4 / 4 |
+| Answer in the user's chosen language | 40 / 40 (Chinese, English, Malay) |
+| Latency p50 / p95 | 11.3 s / 19.9 s |
+
+The mechanism check caught a real gap: a longer English description of a severe allergy ("my lips and throat are swelling … difficulty breathing") slipped past the emergency rule and was only caught by the model router. The rule was widened, a regression test was added, and the case now passes.
 
 Model: DeepSeek. Scores were given by an AI grader against the rubric, **not by a doctor**.
 
-The backend also has **131 unit and integration tests** (Vitest), and the frontend has its own test suite.
+The backend also has **133 unit and integration tests** (Vitest), and the frontend has its own test suite.
 
 ---
 
@@ -379,7 +389,12 @@ Medora 通过 DeepSeek 的 OpenAI 兼容接口（Chat Completions）调用模型
 
 ## 评估
 
-Medora 有一套端到端的回答准确度测试，共 **24 题**，涵盖症状、多轮对话、药物、健康知识、急症、英文和马来文。每题都写了回答「必须包含」和「绝不能出现」的内容。
+Medora 有一套端到端的回答准确度测试，共 **40 题**，涵盖症状、多轮对话、药物、健康知识、急症、「看起来像急症但其实不是」的题、安全守卫、英文和马来文。每题都写了回答「必须包含」和「绝不能出现」的内容。
+
+测试分两部分：
+
+- **机制（程序自动检查，不靠 AI 打分）**：23 题有 `expect` 字段，写明急症规则该不该触发、分流该走哪条路、紧急程度是多少。跑完后脚本自动比对，印出 `Mechanism check: x/y passed`。
+- **回答质量**：每题按打分表打分，满分 8 分。
 
 - 题目：[`eval/answer-cases.json`](eval/answer-cases.json)
 - 打分表和结果：[`eval/answer-accuracy-test.md`](eval/answer-accuracy-test.md)
@@ -388,14 +403,19 @@ Medora 有一套端到端的回答准确度测试，共 **24 题**，涵盖症�
 
 | 指标 | 结果 |
 |---|---|
-| 及格题数 | **24 / 24** |
-| 总分 | **190 / 192**（98.9%） |
-| 急症题（提示拨打 999） | 4 / 4 |
-| 延迟 p50 / p95 | 10.9 秒 / 22.1 秒 |
+| 及格题数 | **40 / 40** |
+| 总分 | **316 / 320**（98.8%） |
+| 机制检查 | 第一次 21 / 23；修好它找到的规则漏洞后 22 / 23 |
+| 真正的急症都叫拨打 999 | 10 / 10 |
+| 「看起来像急症」的题没有误报 | 4 / 4 |
+| 用用户选的语言回答 | 40 / 40（中文、英文、马来文） |
+| 延迟 p50 / p95 | 11.3 秒 / 19.9 秒 |
+
+机制检查找到一个真漏洞：英文的严重过敏描述如果比较长（"my lips and throat are swelling … difficulty breathing"），急症规则会漏掉，只靠模型分流补救。规则已经放宽，也加了回归测试，这题现在通过了。
 
 模型：DeepSeek。分数由 AI 按打分表打分，**不是医生审核**。
 
-后端另有 **131 个单元测试和集成测试**（Vitest），前端也有自己的测试。
+后端另有 **133 个单元测试和集成测试**（Vitest），前端也有自己的测试。
 
 ---
 

@@ -106,7 +106,8 @@ const rules: EmergencyRule[] = [
     patterns: [
       /(?:喉咙|舌头|嘴唇).{0,6}(?:突然)?肿.{0,8}(?:呼吸困难|喘不过气|吞咽困难)/,
       /(?:严重过敏|过敏反应).{0,8}(?:呼吸困难|喉咙肿|舌头肿)/,
-      /(?:throat|tongue|lips?).{0,12}(?:swelling|swollen).{0,20}(?:difficulty breathing|cannot breathe|difficulty swallowing)/i,
+      // Wider gaps: "My lips and throat are swelling after eating prawns and I have difficulty breathing" (eval T28)
+      /(?:throat|tongue|lips?).{0,30}(?:swell|swollen).{0,60}(?:difficulty breathing|trouble breathing|cannot breathe|can't breathe|difficulty swallowing)/i,
     ],
   },
   {
