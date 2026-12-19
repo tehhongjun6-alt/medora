@@ -4,7 +4,7 @@
 
 Live: **[heymedora.vercel.app](https://heymedora.vercel.app/)**
 
-Medora is a web app that answers everyday health questions for people in Malaysia, in **English, Chinese and Malay**. Before the model writes an answer, Medora decides what kind of question it is, fetches evidence from official medical sources, and checks the answer for safety. Emergencies are detected by rules, not by the model, and always get a 999 response.
+Medora is a web app that answers everyday health questions for people in Malaysia, in **English, Chinese and Malay**. Medora screens for emergencies using rules first. The AI router can also flag an emergency, and the system checks the urgency level in the final answer.
 
 > Medora gives general health information. It is **not** a doctor and does not give diagnoses.
 
@@ -35,7 +35,7 @@ Medora is a web app that answers everyday health questions for people in Malaysi
 | Feature | Description |
 |---|---|
 | Health chat | Ask about symptoms, medicines or diseases. Answers stream in as they are written, and each one lists its sources |
-| Emergency detection | Messages about chest pain, stroke signs, overdose, self-harm and similar are answered with 999 and first-aid steps, not left to the model |
+| Emergency detection | Rules screen for warning signs such as stroke symptoms or overdose. Routing and answer urgency provide additional checks. |
 | Health guide | 20 topic cards on common conditions, each with an "Ask Medora" button that opens a chat on that topic |
 | Visit summary | Turns a conversation into a summary to show a doctor: symptoms, medicines, allergies, red flags, questions to ask |
 | Nearby hospitals | Map of hospitals and clinics within 5 km, with call and directions buttons |
@@ -72,17 +72,19 @@ flowchart LR
 ```mermaid
 flowchart TD
     A[User message] --> B{Emergency check<br/>rule-based}
-    B -->|emergency| E[999 emergency answer<br/>DeepSeek, or fixed template if it fails]
-    B -->|not emergency| C{Rule-first router<br/>heuristicRouter.ts}
+    B -->|emergency| E[Emergency response<br/>DeepSeek, or fixed template if it fails]
+    B -->|no rule match| C{Rule-first router<br/>heuristicRouter.ts}
     C -->|clear case| R[Route chosen]
     C -->|unclear| D[DeepSeek router<br/>medicalDataRouter.ts]
     D --> R
+    R -->|emergency| E
     R -->|direct_model<br/>greeting / chit-chat| G[DeepSeek answer]
     R -->|medical_qa<br/>knowledge question| F[Fetch evidence]
     R -->|medical_api<br/>symptoms or medicine| F
     F --> G
     G --> S[Output safety check<br/>outputSafetyCheck.ts]
-    S --> O[Answer + sources<br/>streamed to the browser]
+    S -->|urgency is emergency| H[Flag final response as emergency]
+    S -->|otherwise| O[Final answer]
 ```
 
 1. **Emergency check.** Regular-expression rules in Chinese, English and Malay look for red flags: chest pain with sweating, sudden face droop or slurred speech, overdose, self-harm, poisoning and others. If one matches, the user gets an emergency answer with **999**, the poison centre number or the Befrienders hotline. The model writes the answer for the user's situation; if the model fails, a fixed emergency template is used instead.
@@ -128,7 +130,7 @@ To get reliable JSON, every call **forces one tool call** (for example `submit_a
 | Call | Purpose | Notes |
 |---|---|---|
 | Router | Pick the route and write English search terms | 15 s timeout, falls back to rules on failure |
-| Emergency answer | Write a 999 answer for the user's situation after the rules detect an emergency | Falls back to a fixed template if the model fails |
+| Emergency answer | Write a 999 answer for the user's situation when rules or routing flag an emergency | Falls back to a fixed template if the model fails |
 | Answer | Write the structured answer from the evidence | Streamed; the summary is shown while the rest is generated |
 | Visit summary | Turn a conversation into a doctor-ready summary | Saved on the conversation so it is not regenerated |
 
@@ -150,7 +152,7 @@ To get reliable JSON, every call **forces one tool call** (for example `submit_a
 
 ## Evaluation
 
-Medora has an end-to-end answer-accuracy test: **40 cases** covering symptoms, multi-turn conversations, medicines, health knowledge, emergencies, near-miss "looks like an emergency but isn't" cases, safety guards, English and Malay. Each case lists what the answer **must include** and what it **must never say**.
+Medora has an end-to-end answer-quality evaluation: **40 cases** covering symptoms, multi-turn conversations, medicines, health knowledge, emergencies, near-miss "looks like an emergency but isn't" cases, safety guards, English and Malay. Each case lists what the answer **must include** and what it **must never say**.
 
 It checks two things:
 
@@ -164,17 +166,17 @@ It checks two things:
 
 | Metric | Result |
 |---|---|
-| Cases passed | **40 / 40** |
-| Total score | **316 / 320** (98.8%) |
+| Cases passed | **40 / 40** after rerunning T03 and T12, which timed out on the first run |
+| AI rubric score | **316 / 320** (98.8%) |
 | Mechanism check | 21 / 23 on first run; 22 / 23 after fixing a rule gap it found |
-| Real emergencies told to call 999 | 10 / 10 |
+| Emergency test cases recommending 999 | 10 / 10 |
 | Near-miss cases not over-alarmed | 4 / 4 |
 | Answer in the user's chosen language | 40 / 40 (Chinese, English, Malay) |
 | Latency p50 / p95 | 11.3 s / 19.9 s |
 
 The mechanism check caught a real gap: a longer English description of a severe allergy ("my lips and throat are swelling … difficulty breathing") slipped past the emergency rule and was only caught by the model router. The rule was widened, a regression test was added, and the case now passes.
 
-Model: DeepSeek. Scores were given by an AI grader against the rubric, **not by a doctor**.
+Model: DeepSeek. An AI grader scored 40 cases against an eight-point rubric without clinician review. **98.8% is the share of available rubric points earned. It does not measure clinical accuracy.**
 
 The backend also has **133 unit and integration tests** (Vitest), and the frontend has its own test suite.
 
@@ -285,7 +287,7 @@ npm run dev
 
 网站：**[heymedora.vercel.app](https://heymedora.vercel.app/)**
 
-Medora 是一个网页，用**英文、中文、马来文**回答马来西亚用户的日常健康问题。AI 写回答之前，Medora 会先判断问题类型，去权威医学网站查资料，写完还要过一遍安全检查。急症由规则判断，不交给 AI 判断，一定会给出 999 急救回复。
+Medora 是一个网页，用**英文、中文、马来文**回答马来西亚用户的日常健康问题。系统先用规则筛查急症。即使规则没有命中，AI 分流也可能识别急症，系统还会检查最终回答中的紧急程度。
 
 > Medora 只提供一般健康信息，**不是**医生，也不做诊断。
 
@@ -300,7 +302,7 @@ Medora 是一个网页，用**英文、中文、马来文**回答马来西亚用
 | 功能 | 说明 |
 |---|---|
 | 健康问答 | 问症状、药物、疾病；回答边生成边显示，并列出参考来源 |
-| 急症识别 | 胸痛、中风迹象、药物过量、自伤等，直接回复 999 和急救步骤，不交给 AI 判断 |
+| 急症识别 | 规则优先筛查中风迹象、药物过量等危险信号，AI 分流和回答中的紧急程度判断可补充识别急症 |
 | 健康指南 | 20 张常见疾病卡片，每张都有「问 Medora」按钮，可以直接就这个主题开始对话 |
 | 就诊摘要 | 把对话整理成给医生看的摘要：症状、用药、过敏、危险信号、可以问医生的问题 |
 | 附近医院 | 5 公里内的医院和诊所地图，可以一键打电话、导航 |
@@ -367,7 +369,7 @@ Medora 通过 DeepSeek 的 OpenAI 兼容接口（Chat Completions）调用模型
 | 调用 | 用途 | 备注 |
 |---|---|---|
 | 分流 | 判断问题类型，写英文搜索词 | 15 秒超时，失败时改用规则 |
-| 急救回答 | 规则判断是急症后，根据用户情况写 999 急救回答 | 模型失败时改用固定模板 |
+| 急救回答 | 规则或分流识别出急症后，根据用户情况写 999 急救回答 | 模型失败时改用固定模板 |
 | 回答 | 根据资料写结构化回答 | 流式输出，摘要先显示 |
 | 就诊摘要 | 把对话整理成给医生看的摘要 | 存在对话里，不会重复生成 |
 
@@ -389,7 +391,7 @@ Medora 通过 DeepSeek 的 OpenAI 兼容接口（Chat Completions）调用模型
 
 ## 评估
 
-Medora 有一套端到端的回答准确度测试，共 **40 题**，涵盖症状、多轮对话、药物、健康知识、急症、「看起来像急症但其实不是」的题、安全守卫、英文和马来文。每题都写了回答「必须包含」和「绝不能出现」的内容。
+Medora 有一套端到端的回答质量评测，共 **40 题**，涵盖症状、多轮对话、药物、健康知识、急症、「看起来像急症但其实不是」的题、安全守卫、英文和马来文。每题都写了回答「必须包含」和「绝不能出现」的内容。
 
 测试分两部分：
 
@@ -403,17 +405,17 @@ Medora 有一套端到端的回答准确度测试，共 **40 题**，涵盖症�
 
 | 指标 | 结果 |
 |---|---|
-| 及格题数 | **40 / 40** |
-| 总分 | **316 / 320**（98.8%） |
+| 及格题数 | **40 / 40**（T03、T12 首次超时，重跑后通过） |
+| AI 评分 | **316 / 320**（98.8%） |
 | 机制检查 | 第一次 21 / 23；修好它找到的规则漏洞后 22 / 23 |
-| 真正的急症都叫拨打 999 | 10 / 10 |
+| 急症测试中建议拨打 999 的题数 | 10 / 10 |
 | 「看起来像急症」的题没有误报 | 4 / 4 |
 | 用用户选的语言回答 | 40 / 40（中文、英文、马来文） |
 | 延迟 p50 / p95 | 11.3 秒 / 19.9 秒 |
 
 机制检查找到一个真漏洞：英文的严重过敏描述如果比较长（"my lips and throat are swelling … difficulty breathing"），急症规则会漏掉，只靠模型分流补救。规则已经放宽，也加了回归测试，这题现在通过了。
 
-模型：DeepSeek。分数由 AI 按打分表打分，**不是医生审核**。
+模型为 DeepSeek。AI 按每题 8 分的标准为 40 道题评分，未经医生审核。**98.8% 是这组测试的得分率，不能代表临床准确率。**
 
 后端另有 **133 个单元测试和集成测试**（Vitest），前端也有自己的测试。
 
